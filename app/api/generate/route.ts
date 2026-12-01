@@ -1,111 +1,91 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
+import { getProvider, ProviderError } from '@/lib/providers';
+import { SYSTEM_PROMPT, buildUserPrompt } from '@/lib/prompts';
+import { summarizeScene } from '@/lib/scene';
+import { validateGenerateRequest } from '@/lib/validate';
+import { RateLimiter, clientIp } from '@/lib/rateLimit';
+import { checkAccessCode } from '@/lib/access';
 
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
-const PROMPTS = {
-  spec: `You are a technical product manager. Analyze this whiteboard sketch and generate a detailed functional specification.
+const limiter = new RateLimiter(Number(process.env.RATE_LIMIT_PER_MINUTE ?? 10));
 
-Include:
-- **Overview**: What is this system/feature?
-- **Components**: List all boxes, modules, or entities you see
-- **Data Flow**: Describe arrows and connections
-- **Key Features**: What functionality is implied?
-- **Technical Requirements**: APIs, databases, integrations mentioned
-- **User Stories**: Convert visual elements into user stories (As a [user], I want [goal], so that [benefit])
-
-Be specific. Reference visual elements from the drawing.`,
-
-  wireframe: `You are a UX designer. Analyze this wireframe sketch and provide detailed UI/UX analysis.
-
-Include:
-- **Layout Structure**: Describe the visual hierarchy
-- **UI Components**: List all buttons, forms, cards, modals you see
-- **Navigation Flow**: How do users move through this interface?
-- **Content Areas**: What goes in each section?
-- **Responsive Considerations**: Mobile/desktop layout notes
-- **Accessibility**: Any a11y concerns or recommendations
-- **Design System**: Suggested components and patterns
-
-Reference specific elements from the sketch.`,
-
-  diagram: `You are a systems architect. Analyze this technical diagram and document the architecture.
-
-Include:
-- **Architecture Type**: (e.g., microservices, monolith, data flow, sequence diagram)
-- **Components**: List all services, databases, external systems
-- **Communication Patterns**: APIs, message queues, events
-- **Data Flow**: Trace how data moves through the system
-- **Technology Stack**: Infer technologies from labels/icons
-- **Scalability**: Potential bottlenecks or scaling considerations
-- **Security**: Authentication, authorization, data protection points
-
-Be technical and specific.`,
-
-  story: `You are an agile product owner. Convert this sketch into a complete user story breakdown.
-
-Include:
-- **Epic**: High-level user need
-- **User Stories**: Write 5-10 user stories in "As a [user], I want [goal], so that [benefit]" format
-- **Acceptance Criteria**: For each story, list 3-5 testable criteria
-- **Story Points**: Estimate complexity (1, 2, 3, 5, 8)
-- **Dependencies**: Which stories must be completed first?
-- **Definition of Done**: What makes this feature complete?
-
-Reference the sketch elements to derive stories.`,
-};
+function jsonError(status: number, error: string, extraHeaders?: Record<string, string>) {
+  return NextResponse.json({ error }, { status, headers: extraHeaders });
+}
 
 export async function POST(req: NextRequest) {
-  try {
-    const { image, mode, elements } = await req.json();
-    
-    const prompt = PROMPTS[mode as keyof typeof PROMPTS] || PROMPTS.spec;
-    
-    // Add element context to help Claude understand the sketch
-    const elementSummary = elements
-      .filter((el: any) => el.text)
-      .map((el: any) => `- ${el.type}: "${el.text}"`)
-      .join('\n');
-    
-    const fullPrompt = `${prompt}\n\n**Text elements visible in sketch:**\n${elementSummary || '(no text labels)'}`;
-    
-    const message = await anthropic.messages.create({
-      model: 'claude-sonnet-4',
-      max_tokens: 4096,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'image',
-              source: {
-                type: 'base64',
-                media_type: 'image/png',
-                data: image,
-              },
-            },
-            {
-              type: 'text',
-              text: fullPrompt,
-            },
-          ],
-        },
-      ],
-    });
-    
-    const result = message.content
-      .filter((block) => block.type === 'text')
-      .map((block: any) => block.text)
-      .join('\n\n');
-    
-    return NextResponse.json({ result });
-  } catch (error) {
-    console.error('AI generation error:', error);
-    return NextResponse.json(
-      { error: 'Failed to generate result: ' + (error as Error).message },
-      { status: 500 }
-    );
+  if (!checkAccessCode(req.headers.get('x-access-code'))) {
+    return jsonError(401, 'Access code required.');
   }
+
+  const retryAfter = limiter.check(clientIp(req.headers));
+  if (retryAfter > 0) {
+    return jsonError(429, `Too many requests. Try again in ${retryAfter} seconds.`, { 'Retry-After': String(retryAfter) });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError(400, 'Request body must be valid JSON.');
+  }
+
+  const parsed = validateGenerateRequest(body);
+  if (!parsed.ok) return jsonError(400, parsed.error);
+  const { image, imageType, mode, elements, instructions } = parsed.value;
+
+  const provider = getProvider();
+  const summary = summarizeScene(elements);
+  const iterator = provider.stream({
+    system: SYSTEM_PROMPT,
+    prompt: buildUserPrompt(mode, summary.text, instructions),
+    image,
+    imageType,
+    signal: req.signal,
+  });
+
+  // Wait for the provider to accept the request so auth / validation
+  // problems come back as a proper HTTP error instead of a broken stream.
+  let first: IteratorResult<string>;
+  try {
+    first = await iterator.next();
+  } catch (error) {
+    if (error instanceof ProviderError) return jsonError(error.status, error.message);
+    console.error('Generation failed before streaming:', error);
+    return jsonError(500, 'Unexpected error while generating. Please try again.');
+  }
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        if (!first.done && first.value) controller.enqueue(encoder.encode(first.value));
+        if (!first.done) {
+          for await (const chunk of { [Symbol.asyncIterator]: () => iterator }) {
+            if (chunk) controller.enqueue(encoder.encode(chunk));
+          }
+        }
+      } catch (error) {
+        console.error('Generation stream failed:', error);
+        controller.enqueue(encoder.encode('\n\n> ⚠️ Generation stopped early because of a server error.'));
+      } finally {
+        controller.close();
+      }
+    },
+    async cancel() {
+      await iterator.return?.(undefined);
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/markdown; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-AI-Provider': provider.id,
+    },
+  });
 }

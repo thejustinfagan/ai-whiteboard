@@ -1,17 +1,13 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
 
 html,
 body {
   height: 100%;
+  margin: 0;
   overflow: hidden;
+  background: #111827;
+  color-scheme: dark;
 }
 
 .excalidraw {

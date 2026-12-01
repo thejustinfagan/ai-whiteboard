@@ -5,3 +5,8 @@ dist/
 build/
 *.log
 .DS_Store
+.env
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+public/excalidraw-assets/
