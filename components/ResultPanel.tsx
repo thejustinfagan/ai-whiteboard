@@ -19,13 +19,29 @@ export default function ResultPanel({ mode, markdown, generating, error, onClose
   const [copied, setCopied] = useState(false);
 
   async function copy() {
+    let ok = false;
     try {
+      // Only available on https:// or localhost.
       await navigator.clipboard.writeText(markdown);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      ok = true;
     } catch {
-      setCopied(false);
+      // Fallback for plain http:// on the local network (e.g. http://mac-mini.local:3000).
+      const area = document.createElement('textarea');
+      area.value = markdown;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      area.remove();
     }
+    setCopied(ok);
+    if (ok) setTimeout(() => setCopied(false), 2000);
   }
 
   function download() {

@@ -82,6 +82,20 @@ Priority: **Must / Should / Could**. Status: ✅ done, 🔜 planned.
 | FR-27 | Status changes (generating / ready / error) shall be announced to screen readers (e.g. NVDA) without reading the whole streamed text. | Should | ✅ |
 | FR-28 | The layout shall work on phone widths with no horizontal scrolling (result panel stacks under the canvas). | Should | ✅ |
 
+### Self-hosting on a Mac (Mac mini)
+| ID | Requirement | Priority | Status |
+|----|-------------|----------|--------|
+| FR-33 | The app shall install on a Mac by double-clicking one file, with no Terminal typing, no Homebrew and no admin password. | Must | ✅ |
+| FR-34 | Setup questions (AI provider, API key, optional password) shall be asked in normal macOS pop-up windows; the API key is typed hidden. | Must | ✅ |
+| FR-35 | The API key shall be stored in a settings file only the Mac user can read (permissions 600), outside the app folder. | Must | ✅ |
+| FR-36 | The app shall start automatically at login, restart itself if it crashes, and keep the Mac awake while running. | Must | ✅ |
+| FR-37 | The app shall be reachable from other devices on the same network at `http://<mac-name>.local:<port>`; the installer shall show and save this address. | Must | ✅ |
+| FR-38 | The installer shall pick another port automatically if 3000 is busy. | Should | ✅ |
+| FR-39 | Re-running the installer shall update the app and keep existing settings unless the user chooses to change them. | Must | ✅ |
+| FR-40 | A one-click uninstaller shall remove the service, files, settings, logs and Desktop shortcut. | Should | ✅ |
+| FR-41 | Copy-to-clipboard shall work when opened over plain `http://` on the local network. | Must | ✅ |
+| FR-42 | HTTPS / access from outside the home network (e.g. via Tailscale). | Could | 🔜 |
+
 ### Not yet built (backlog ideas)
 | ID | Requirement | Priority |
 |----|-------------|----------|

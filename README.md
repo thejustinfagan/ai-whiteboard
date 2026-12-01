@@ -20,6 +20,50 @@ Extras: your drawing autosaves, "Selection only" sends just the shapes you selec
 
 ---
 
+## ⭐ Run it on your Mac mini (easiest — no Terminal, no coding)
+
+You do this **once**. After that the Mac mini runs it by itself, every time it's on — you just open a link in any browser, on any device in your home/office.
+
+**Before you start:** have your Anthropic API key ready (https://console.anthropic.com → **API Keys** → **Create Key**, then copy it). Using NVIDIA instead? Get a key at https://build.nvidia.com.
+
+**Step 1.** On the Mac mini, open Safari and go to the GitHub page for this project. Make sure you're signed in to GitHub.
+
+**Step 2.** Click the **branch** button (top-left, above the file list) and pick the branch with the Mac installer in it (`claude/vibrant-tesla-pihqk2`, or `main` once it's merged).
+
+**Step 3.** Click the green **Code** button → **Download ZIP**.
+
+**Step 4.** Open your **Downloads** folder. If you see a `.zip` file, double-click it to unzip. Open the new **ai-whiteboard** folder, then open the **mac** folder.
+
+**Step 5.** Double-click **Install AI Whiteboard.command**.
+
+> **If macOS says it "cannot be opened" or "could not verify" it:**
+> click **Done** (not Move to Trash) → open  **System Settings** → **Privacy & Security** → scroll to the bottom → click **Open Anyway** → click **Open**.
+> (On older macOS: right-click the file → **Open** → **Open**.)
+
+**Step 6.** A Terminal window opens and pop-up windows ask you 3 quick questions:
+1. **Which AI?** → click **Claude (Anthropic)** (or NVIDIA)
+2. **Paste your API key** → press `⌘ + V`, click **OK**
+3. **Password for people on your Wi-Fi?** → your choice
+
+**Step 7.** Wait 2–5 minutes. When it's done, your browser opens the whiteboard and a pop-up shows its addresses. 🎉
+
+### Using it day to day
+- **On the Mac mini:** double-click **AI Whiteboard** on the Desktop.
+- **From a laptop, iPad or phone on the same Wi-Fi:** open the address from the pop-up, e.g. `http://your-mac-mini.local:3000`. Bookmark it, or on iPhone/iPad use **Share → Add to Home Screen** so it opens like an app.
+- Forgot the address? It's saved in this file on the Mac mini: Finder → **Go** menu → **Go to Folder…** → paste `~/Library/Application Support/AIWhiteboard/ADDRESSES.txt`
+
+### Good to know
+- **Starts by itself** whenever you log in to the Mac mini, and **restarts itself** if it ever crashes.
+- **Keeps the Mac mini awake** while it runs (the screen can still turn off).
+- If a pop-up asks **"Do you want the application node to accept incoming network connections?"** → click **Allow** (otherwise other devices can't reach it).
+- **After a power cut:** it comes back once someone logs in to the Mac mini. To make that automatic: System Settings → **Users & Groups** → **Automatically log in as** → your account. (Not available if FileVault is on — that's fine, just log in.)
+- **Update to a newer version:** download the ZIP again (Steps 1–4) and double-click the installer again. Click **Keep settings**.
+- **Change your API key or password:** double-click the installer again and click **Change settings**.
+- **Remove it completely:** double-click **Uninstall AI Whiteboard.command** in the same `mac` folder.
+- **Something wrong?** The logs are in Finder → **Go** → **Go to Folder…** → `~/Library/Logs/AIWhiteboard`
+
+---
+
 ## Run it on your computer (step by step)
 
 You need **Node.js 20 or newer**. Check by opening a terminal and typing `node -v`. If it says `v20` or higher you're good. If not, install the "LTS" version from https://nodejs.org.
